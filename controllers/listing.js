@@ -47,71 +47,61 @@ const new_page=(req,res)=>{
 // ==================== to add the details of the form for new listing ===================
 
 const add_new=async (req,res,next) => {
-    let url_path=req.file.path;
-    let filename=req.file.filename;
-    console.log(url_path,"...",filename)
-    // let result=listingSchema.validate(req.body);
-    // console.log(result);
+    try {
+        // Check if file was uploaded
+        if (!req.file) {
+            req.flash("error", "Please upload an image for the listing");
+            return res.redirect("/listings/new");
+        }
 
-      // Validate request body with Joi ================== advanced approach (server side validation)
-    // const { error } = listingSchema.validate({ listing: req.body });   //here it checks all the rules that is defined inside the object
-    // if (error) {
-    //     throw new ExpressError(400, error);
-    // }
+        let url_path=req.file.path;
+        let filename=req.file.filename;
+        console.log("File uploaded:", url_path,"...",filename);
+        
+        // Check if req.body.listing exists
+        if (!req.body.listing) {
+            req.flash("error", "Invalid listing data");
+            return res.redirect("/listings/new");
+        }
 
-    // if we want to validate listing for different routes then instead of routing separately for each and every 
-    // route we can define it separately and then pass it in the parameters
+        const { title, description, price, location, country, category } = req.body.listing;
+        
+        // Validate required fields
+        if (!title || !location || !country) {
+            req.flash("error", "Title, location, and country are required");
+            return res.redirect("/listings/new");
+        }
 
-    const { title, description, price, location,country,category} = req.body.listing;
-    const coordinates=await getCoordinates(location,country);
+        const coordinates = await getCoordinates(location, country);
         if (!coordinates) {
-        // Agar coordinates nahi milte, to error handle karen
-        req.flash("error", "Geocoding failed for the given location.");
-        return res.redirect("/listings/new");
-    }
-
-    // Manual validation (if not using Joi) (client side validation)===================
-
-    // if (!title || title.trim() === "")
-    //     throw new ExpressError(400, "Title needed");
-    // // trim() ek JavaScript string method hai jo string ke start aur end se extra spaces (whitespaces) remove kar deta hai.
-    // // if we are only checking like this if(!title) and not using trim method then it will only checks for the undefined, null value or the empty 
-    // // string but if the user enters only spaces in the title then also it will be considered as a valid title but actually it is not a valid title
-    // // so to improve this we use trim() method which removes the extra spaces from the start and end of the string 
-
-    // if (!description || description.trim() === "")
-    //     throw new ExpressError(400, "Description needed");
-    // if (!location || location.trim() === "")
-    //     throw new ExpressError(400, "Location needed");
-
-    // const new_listing = new listingModel({
-    //     title: title.trim(),
-    //     description: description.trim(),
-    //     price,
-    //     location: location.trim(),
-    //     image: image ? { url: image.url, filename: "listingimage" } : undefined
-    // });
+            req.flash("error", "Geocoding failed for the given location. Please try a different location.");
+            return res.redirect("/listings/new");
+        }
 
         const new_listing = new listingModel({
-        title,
-        description,
-        price,
-        location,
-        country,
-        category,
-        image:  req.file ? { url: req.file.path, filename: req.file.filename } : undefined,
-        owner:req.user._id
-              });
+            title,
+            description,
+            price,
+            location,
+            country,
+            category,
+            image: { url: url_path, filename },
+            owner: req.user._id,
+            geometry: {
+                type: "Point",
+                coordinates: [coordinates.longitude, coordinates.latitude]
+            }
+        });
 
-    new_listing.geometry={
-        type:"Point",
-        coordinates: [coordinates.longitude, coordinates.latitude]
+        await new_listing.save();
+        console.log("New listing saved:", new_listing._id);
+        req.flash("success", "New Listing Added Successfully!");
+        res.redirect("/listings");
+    } catch (err) {
+        console.error("Error adding listing:", err);
+        req.flash("error", err.message || "Failed to add listing. Please try again.");
+        res.redirect("/listings/new");
     }
-    new_listing.owner=req.user._id;
-    new_listing.image={url:url_path,filename};
-    await new_listing.save();
-    req.flash("success","New Listing Added Successfully!");
-    res.redirect("/listings");
 }
 
 // ============== go to edit page =====================================================================

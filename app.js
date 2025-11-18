@@ -54,6 +54,9 @@ async function main() {
 }
 
 // =========================== App Configuration ===============================================
+// Trust proxy for deployment (Heroku, Render, Vercel, etc.)
+app.set('trust proxy', 1);
+
 // for static files
 app.use(express.static("public"));
 
@@ -62,9 +65,10 @@ app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 app.engine("ejs", ejsMate);
 
-app.use(express.urlencoded({ extended: true }));
+// Increase payload limits for file uploads
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use(methodOverride("_method"));
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
 
 // ========================= Session Configuration =============================================
 // session ko flash aur passport dono use krte h isliye session ko flash aur passport se pehle banana pdega
@@ -93,6 +97,8 @@ const sessionOptions = {
     expires: Date.now() + 7 * 24 * 60 * 60 * 1000,
     maxAge: 7 * 24 * 60 * 60 * 1000,
     httpOnly: true, //it means that the cookie cannot be accessed or modified by client-side scripts, enhancing security against cross-site scripting (XSS) attacks.
+    secure: process.env.NODE_ENV === "production", // Enable secure cookies in production (HTTPS only)
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax" // Cross-site cookie setting for production
   },
 };
 

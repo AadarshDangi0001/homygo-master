@@ -1,2 +1,8 @@
 .env
 node_modules/
+*.log
+.DS_Store
+.vscode/
+*.env.local
+*.env.production
+package-lock.json
